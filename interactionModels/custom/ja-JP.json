@@ -1,0 +1,48 @@
+{
+  "interactionModel": {
+    "languageModel": {
+      "intents": [
+        {
+          "name": "AMAZON.CancelIntent",
+          "samples": [
+	    "さようなら",
+	    "ばいばい"
+	  ]
+        },
+        {
+          "name": "AMAZON.HelpIntent",
+          "samples": [
+	    "ヘルプ",
+	    "たすけて",
+	    "たすけてください"
+	  ]
+        },
+        {
+          "name": "AMAZON.StopIntent",
+          "samples": [
+	    "さようなら",
+	    "ばいばい"
+	  ]
+        },
+        {
+          "name": "AMAZON.NavigateHomeIntent",
+          "samples": []
+        },
+        {
+          "slots": [
+            {
+              "name": "question",
+              "type": "AMAZON.Language"
+            }
+          ],
+          "name": "ChatGPTIntent",
+          "samples": [
+            "{question}"
+          ]
+        }
+      ],
+      "types": [],
+      "invocationName": "チャッピー"
+    }
+  }
+}
