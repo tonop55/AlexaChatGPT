@@ -3,24 +3,24 @@
     "apis": {
       "custom": {
         "endpoint": {
-          "uri": "arn:aws:lambda:us-east-1:975497245429:function:95e7aff2-a7d3-4a17-8088-946f3f4b197f:Release_0"
+          "uri": "arn:aws:lambda:us-east-1:975497245429:function:481f66b5-f00a-4a5a-b330-67bb37b5fc7e:Release_0"
         },
         "interfaces": [],
         "locales": {},
         "regions": {
           "NA": {
             "endpoint": {
-              "uri": "arn:aws:lambda:us-east-1:975497245429:function:95e7aff2-a7d3-4a17-8088-946f3f4b197f:Release_0"
+              "uri": "arn:aws:lambda:us-east-1:975497245429:function:481f66b5-f00a-4a5a-b330-67bb37b5fc7e:Release_0"
             }
           },
           "EU": {
             "endpoint": {
-              "uri": "arn:aws:lambda:eu-west-1:975497245429:function:95e7aff2-a7d3-4a17-8088-946f3f4b197f:Release_0"
+              "uri": "arn:aws:lambda:eu-west-1:975497245429:function:481f66b5-f00a-4a5a-b330-67bb37b5fc7e:Release_0"
             }
           },
           "FE": {
             "endpoint": {
-              "uri": "arn:aws:lambda:us-west-2:975497245429:function:95e7aff2-a7d3-4a17-8088-946f3f4b197f:Release_0"
+              "uri": "arn:aws:lambda:us-west-2:975497245429:function:481f66b5-f00a-4a5a-b330-67bb37b5fc7e:Release_0"
             }
           }
         }
@@ -39,7 +39,7 @@
             "ヘルプ"
           ],
           "keywords": [],
-          "name": "Chappy",
+          "name": "チャッピー",
           "summary": "Sample Short Description"
         }
       },

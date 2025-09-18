@@ -5,24 +5,26 @@
         {
           "name": "AMAZON.CancelIntent",
           "samples": [
-	    "さようなら",
-	    "ばいばい"
-	  ]
+            "チャッピーをとめて",
+            "さようなら",
+            "ばいばい"
+          ]
         },
         {
           "name": "AMAZON.HelpIntent",
           "samples": [
-	    "ヘルプ",
-	    "たすけて",
-	    "たすけてください"
-	  ]
+            "ヘルプ",
+            "たすけて",
+            "たすけてください"
+          ]
         },
         {
           "name": "AMAZON.StopIntent",
           "samples": [
-	    "さようなら",
-	    "ばいばい"
-	  ]
+            "チャッピーをとめて",
+            "さようなら",
+            "ばいばい"
+          ]
         },
         {
           "name": "AMAZON.NavigateHomeIntent",

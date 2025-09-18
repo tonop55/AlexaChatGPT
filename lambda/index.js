@@ -4,20 +4,21 @@
  * session persistence, api calls, and more.
  * */
 const Alexa = require('ask-sdk-core');
-const { Configuration, OpenAIApi } = require("openai");
-const keys = require('keys');
+const { OpenAI } = require("openai");
 const persistenceAdapter = require('ask-sdk-s3-persistence-adapter');
+const keys = require('keys');
 
-const openai = new OpenAIApi(new Configuration({ apiKey: keys.OPEN_AI_KEY }));
+const TOKEN_THRESHOLD = 1500;	
+const openai = new OpenAI({ apiKey: keys.OPEN_AI_KEY });
 
 // ===== Utility functions =====
 async function getAnswer(messages) {
   try {
-    const response = await openai.createChatCompletion({
-		  model: keys.model,
-		  messages: messages
+    const response = await openai.chat.completions.create({
+	  model: keys.model,
+	  messages: messages
     });
-    return response.data;
+    return response;
   } catch (err) {
     console.error("OpenAI API Error:", err);
     return null;
@@ -35,8 +36,8 @@ function speakResponse(handlerInput, text, reprompt = null) {
 }
 
 async function updateConversation(handlerInput, userInput) {
-	// 会話の流れをsessionに保存
-	const attr = await handlerInput.attributesManager.getSessionAttributes();
+  // 保存された会話をsession情報を読み込み
+  const attr = await handlerInput.attributesManager.getPersistentAttributes();
   if (!attr.conversation) {
     attr.conversation = [{ role: 'system', content: keys.system_message }];
   }
@@ -49,54 +50,61 @@ async function updateConversation(handlerInput, userInput) {
   const answer = formatString(response.choices[0].message.content);
   attr.conversation.push({ role: 'assistant', content: answer });
 
-	// トークン数が大きくなりすぎないように古い履歴を削除
-  const TOKEN_THRESHOLD = 1500;	
-	  if (response.usage.total_tokens > TOKEN_THRESHOLD) {
-		  // systemメッセージは保持し、古い会話のペア（userとassistant）を削除
-			if (attr.conversation[0].role === 'system' &&
-					attr.conversation.length >= 3) {
-			  attr.conversation.splice(1, 2); // userとassistantのペアを削除
-			}
+  // トークン数が大きくなりすぎないように古い履歴を削除
+  if (response.usage.total_tokens > TOKEN_THRESHOLD) {
+    // systemメッセージは保持し、古い会話のペア（userとassistant）を削除
+    if (attr.conversation[0].role === 'system' &&
+      attr.conversation.length >= 3) {
+        attr.conversation.splice(1, 2); // userとassistantのペアを削除
+    }
   }
+  // S3永続化保存
+  handlerInput.attributesManager.setPersistentAttributes(attr);
+  await handlerInput.attributesManager.savePersistentAttributes();
 
   return answer;
 }
 
 // ===== Handlers =====
 const LaunchRequestHandler = {
-  canHandle: ({ requestEnvelope }) =>
-    Alexa.getRequestType(requestEnvelope) === 'LaunchRequest',
+  canHandle: (handlerInput) =>
+    Alexa.getRequestType(handlerInput.requestEnvelope) === 'LaunchRequest',
   handle: (handlerInput) =>
-    speakResponse(handlerInput, 'ようこそ。何が知りたいですか？',
-									'何について知りたいですか？')
+    speakResponse(handlerInput, 
+      'ようこそ。わたしは「チャッピー」です。' +
+      '何が知りたいですか？何について話しますか？' +
+      'チャッピーとの会話を終わるときは、アレクサ、チャッピーをとめて、と言ってください。',
+	  '何について知りたいですか？')
 };
 
 const ChatGPTIntentHandler = {
-  canHandle: ({ requestEnvelope }) =>
-    Alexa.getRequestType(requestEnvelope) === 'IntentRequest' &&
-    Alexa.getIntentName(requestEnvelope) === 'ChatGPTIntent',
+  canHandle: (handlerInput) =>
+    Alexa.getRequestType(handlerInput.requestEnvelope) === 'IntentRequest' &&
+    Alexa.getIntentName(handlerInput.requestEnvelope) === 'ChatGPTIntent',
   async handle(handlerInput) {
-		const question =
-					Alexa.getSlotValue(handlerInput.requestEnvelope, 'question');
+	const question =
+	  Alexa.getSlotValue(handlerInput.requestEnvelope, 'question');
     const speakOutput = await updateConversation(handlerInput, question);
-    return speakResponse(handlerInput, speakOutput, '他に質問はありますか？');
+    return speakResponse(handlerInput, speakOutput, 'なんでも話してください。');
   }
 };
 
 const HelpIntentHandler = {
-  canHandle: ({ requestEnvelope }) =>
-    Alexa.getRequestType(requestEnvelope) === 'IntentRequest' &&
-    Alexa.getIntentName(requestEnvelope) === 'AMAZON.HelpIntent',
+  canHandle: (handlerInput) =>
+    Alexa.getRequestType(handlerInput.requestEnvelope) === 'IntentRequest' &&
+    Alexa.getIntentName(handlerInput.requestEnvelope) === 'AMAZON.HelpIntent',
   handle: (handlerInput) =>
-    speakResponse(handlerInput, '質問をしてください。例えば「AIとは何？」と言えますよ。', 'どうしますか？')
+    speakResponse(handlerInput, 
+    '質問をしてください。例えば「AIとは何？」と言えますよ。', 'どうしますか？')
 };
 
 const CancelAndStopIntentHandler = {
-  canHandle: ({ requestEnvelope }) =>
-    Alexa.getRequestType(requestEnvelope) === 'IntentRequest' &&
-		['AMAZON.CancelIntent', 'AMAZON.StopIntent']
-		.includes(Alexa.getIntentName(requestEnvelope)),
-  handle: (handlerInput) => speakResponse(handlerInput, 'さようなら')
+  canHandle: (handlerInput) =>
+    Alexa.getRequestType(handlerInput.requestEnvelope) === 'IntentRequest' &&
+	  ['AMAZON.CancelIntent', 'AMAZON.StopIntent']
+	  .includes(Alexa.getIntentName(handlerInput.requestEnvelope)),
+  handle: (handlerInput) => speakResponse(handlerInput, 
+    'さようなら。', 'アレクサ、チャッピーをとめて、と言ってください。さようなら')
 };
 
 /* *
@@ -105,11 +113,12 @@ const CancelAndStopIntentHandler = {
  * This handler can be safely added but will be ingnored in locales that do not support it yet 
  * */
 const FallbackIntentHandler = {
-  canHandle: ({ requestEnvelope }) =>
-    Alexa.getRequestType(requestEnvelope) === 'IntentRequest' &&
-    Alexa.getIntentName(requestEnvelope) === 'AMAZON.FallbackIntent',
+  canHandle: (handlerInput) =>
+    Alexa.getRequestType(handlerInput.requestEnvelope) === 'IntentRequest' &&
+    Alexa.getIntentName(handlerInput.requestEnvelope) === 'AMAZON.FallbackIntent',
   handle: (handlerInput) =>
-    speakResponse(handlerInput, 'すみません、分かりませんでした。もう一度試してください。', 'もう一度お願いします。')
+    speakResponse(handlerInput, 
+      'すみません、分かりませんでした。もう一度試してください。', 'もう一度お願いします。')
 };
 
 /* *
@@ -118,8 +127,8 @@ const FallbackIntentHandler = {
  * respond or says something that does not match an intent defined in your voice model. 3) An error occurs 
  * */
 const SessionEndedRequestHandler = {
-  canHandle: ({ requestEnvelope }) =>
-    Alexa.getRequestType(requestEnvelope) === 'SessionEndedRequest',
+  canHandle: (handlerInput) =>
+    Alexa.getRequestType(handlerInput.requestEnvelope) === 'SessionEndedRequest',
   handle: (handlerInput) => {
     console.log(`~~~~ Session ended: ${JSON.stringify(handlerInput.requestEnvelope)}`);
     return handlerInput.responseBuilder.getResponse();
@@ -132,8 +141,8 @@ const SessionEndedRequestHandler = {
  * by defining them above, then also adding them to the request handler chain below 
  * */
 const IntentReflectorHandler = {
-  canHandle: ({ requestEnvelope }) =>
-    Alexa.getRequestType(requestEnvelope) === 'IntentRequest',
+  canHandle: (handlerInput) =>
+    Alexa.getRequestType(handlerInput.requestEnvelope) === 'IntentRequest',
   handle: (handlerInput) => {
     const intentName = Alexa.getIntentName(handlerInput.requestEnvelope);
     return speakResponse(handlerInput, `You just triggered ${intentName}`);
@@ -162,13 +171,17 @@ const ErrorHandler = {
 exports.handler = Alexa.SkillBuilders.custom()
   .addRequestHandlers(
     LaunchRequestHandler,
-		ChatGPTIntentHandler,		
+    ChatGPTIntentHandler,		
     HelpIntentHandler,
     CancelAndStopIntentHandler,
     FallbackIntentHandler,
     SessionEndedRequestHandler,
-	  IntentReflectorHandler
-	)
+    IntentReflectorHandler
+    )
   .addErrorHandlers(ErrorHandler)
-  .withCustomUserAgent('custum/chappy/v0.0.1')
+  .withPersistenceAdapter(
+    new persistenceAdapter
+      .S3PersistenceAdapter({ bucketName: process.env.S3_PERSISTENCE_BUCKET })
+    )
+  .withCustomUserAgent('custom/chappy/v0.0.1')
   .lambda();
